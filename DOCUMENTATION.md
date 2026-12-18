@@ -1648,7 +1648,7 @@ let linkName =
       asyncResult {  // asyncResult CE from e.g. FsToolkit.ErrorHandling
         let! myArgs =
           parser.For(MyArgs.create, someAttr)
-            .Add(MyArgs.setFoo, Query.Int("foo"))
+            .Add(MyArgs.setFoo, Query.Int("fooCount"))
             .Add(...)
             .ParseAsync()
         ...
@@ -1886,6 +1886,12 @@ limits, append e.g. `.Min(10)` and `.Max(20)`.
 
 The static `Query` class is the entry point for parsing arbitrary query parameters. `Query.Parsed` is the general
 method, and there are convenience methods for parsing `string`, `int`, `bool`, `float`, and string enums.
+
+JSON:API reserves query parameter names consisting only of the characters a-z, so the names you use here must be valid
+member names and contain at least one other character, such as an uppercase letter (e.g. `deletionReason`, not
+`reason`). Felicity rejects requests containing query parameter names that break this rule (apart from JSON:API's own,
+such as `sort` and `include`) with 400 Bad Request before your code runs, unless the operation uses
+`SkipStandardQueryParamNameValidation` (available for custom links and custom POST collection operations).
 
 ### Parsing headers
 
@@ -2309,6 +2315,9 @@ let linkName =
     .ValidateStrictModeQueryParams("paramName1", "paramName2")
     ...
 ```
+
+If any of the names are ones Felicity always rejects (see [Custom query parameters](#custom-query-parameters)), Felicity
+throws at startup, unless the operation also uses `SkipStandardQueryParamNameValidation`.
 
 Custom POST operations (`PostCustomAsync`/`PostCustomTask`) are not checked automatically either. To check them, pass a
 parser to `helper.ValidateRequestAsync` or `helper.RunSettersAsync` (or their `Task` variants), then call

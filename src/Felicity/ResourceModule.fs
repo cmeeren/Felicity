@@ -429,6 +429,19 @@ let private ensureHasLookupIfNeeded<'ctx> ms =
     )
 
 
+let private ensureStrictModeQueryParamNamesAreValid<'ctx> (m: Type) =
+    customOps<'ctx> m
+    |> Array.iter (fun op ->
+        match op.UnusableStrictModeQueryParamNames with
+        | [] -> ()
+        | names ->
+            let names = names |> List.map (fun name -> $"'%s{name}'") |> String.concat ", "
+
+            failwith
+                $"Resource module '%s{m.Name}' has a custom operation '%s{op.Name}' whose ValidateStrictModeQueryParams contains query parameter names that Felicity always rejects: %s{names}. Implementation-specific query parameter names must be valid member names and contain at least one character outside a-z (for example an uppercase letter), since JSON:API reserves names consisting only of a-z. Rename the query parameters, or call SkipStandardQueryParamNameValidation if the operation must accept them."
+    )
+
+
 let private ensureHasModifyingOperationsIfPreconditionsDefined<'ctx> (m: Type) =
     if hasPreconditions<'ctx> m then
         m.GetProperties(BindingFlags.Public ||| BindingFlags.Static)
@@ -585,6 +598,7 @@ let validateAll<'ctx> ms =
     ms |> Array.iter ensureTypeNameIsValid<'ctx>
     ms |> Array.iter ensureHasModifyingOperationsIfPreconditionsDefined<'ctx>
     ms |> Array.iter ensureHasPersistFunction<'ctx>
+    ms |> Array.iter ensureStrictModeQueryParamNamesAreValid<'ctx>
     ms |> ensureNoDuplicateTypeNames<'ctx>
     ms |> ensureHasLookupIfNeeded<'ctx>
     ms |> ensureAtMostOneLockSpecPerCollection<'ctx>

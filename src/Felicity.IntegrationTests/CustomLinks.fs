@@ -486,6 +486,65 @@ module A13 =
             )
 
 
+type ReservedQueryParamNameCtx = ReservedQueryParamNameCtx
+
+
+module ReservedQueryParamName =
+
+    let define = Define<ReservedQueryParamNameCtx, A, string>()
+    let resId = define.Id.Simple(fun (a: A) -> a.Id)
+    let resDef = define.Resource("a", resId).CollectionName("as")
+    let lookup = define.Operation.Lookup(fun _ -> Some { A.Id = "someId" })
+    let get = define.Operation.GetResource()
+
+    let customOp =
+        define.Operation
+            .CustomLink()
+            .ValidateStrictModeQueryParams("validName", "selection", "building")
+            .GetAsync(fun _ _ _ _ -> setStatusCode 200 |> Ok |> async.Return)
+
+
+type SkippedReservedQueryParamNameCtx = SkippedReservedQueryParamNameCtx
+
+
+module SkippedReservedQueryParamName =
+
+    let define = Define<SkippedReservedQueryParamNameCtx, A, string>()
+    let resId = define.Id.Simple(fun (a: A) -> a.Id)
+    let resDef = define.Resource("a", resId).CollectionName("as")
+    let lookup = define.Operation.Lookup(fun _ -> Some { A.Id = "someId" })
+    let get = define.Operation.GetResource()
+
+    let customOp =
+        define.Operation
+            .CustomLink()
+            .ValidateStrictModeQueryParams("selection")
+            .SkipStandardQueryParamNameValidation()
+            .GetAsync(fun _ _ _ _ -> setStatusCode 200 |> Ok |> async.Return)
+
+
+type ValidQueryParamNamesCtx = ValidQueryParamNamesCtx
+
+
+module ValidQueryParamNames =
+
+    let define = Define<ValidQueryParamNamesCtx, A, string>()
+    let resId = define.Id.Simple(fun (a: A) -> a.Id)
+    let resDef = define.Resource("a", resId).CollectionName("as")
+    let lookup = define.Operation.Lookup(fun _ -> Some { A.Id = "someId" })
+    let get = define.Operation.GetResource()
+
+    let customOp =
+        define.Operation
+            .CustomLink()
+            .ValidateStrictModeQueryParams("selectionId", "deletion_reason", "sort", "include", "filter[name]")
+            .GetAsync(fun _ _ _ _ -> setStatusCode 200 |> Ok |> async.Return)
+
+
+let addJsonApi (ctx: 'ctx) =
+    ServiceCollection().AddJsonApi().GetCtx(fun _ -> ctx).Add() |> ignore
+
+
 [<Tests>]
 let tests =
     testList "Custom links" [
@@ -2200,5 +2259,24 @@ let tests =
             let! json = response |> Response.readBodyAsString
             test <@ json |> getPath "meta.someValue" = 1 @>
         }
+
+        testCase "Startup fails if ValidateStrictModeQueryParams contains names that are always rejected"
+        <| fun () ->
+            let msg =
+                try
+                    addJsonApi ReservedQueryParamNameCtx
+                    failtest "Expected startup to fail"
+                with ex ->
+                    ex.Message
+
+            test <@ msg.Contains "'customOp'" @>
+            test <@ msg.Contains "'building', 'selection'" @>
+            test <@ not (msg.Contains "validName") @>
+
+        testCase "Startup succeeds with reserved names in ValidateStrictModeQueryParams if name validation is skipped"
+        <| fun () -> addJsonApi SkippedReservedQueryParamNameCtx
+
+        testCase "Startup succeeds with valid names in ValidateStrictModeQueryParams"
+        <| fun () -> addJsonApi ValidQueryParamNamesCtx
 
     ]

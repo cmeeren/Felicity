@@ -1681,6 +1681,7 @@ type DeleteOperation<'originalCtx, 'ctx, 'entity> = internal {
 
 type internal CustomOperation<'ctx> =
     abstract Name: LinkName
+    abstract UnusableStrictModeQueryParamNames: QueryParamName list
     abstract HasModifyingOperations: bool
     abstract HrefAndMeta: 'ctx -> uri: string -> BoxedEntity -> Task<(string option * Map<string, obj> option) option>
 
@@ -1810,6 +1811,12 @@ type CustomOperation<'originalCtx, 'ctx, 'entity> = internal {
 
     interface CustomOperation<'originalCtx> with
         member this.Name = this.name
+
+        member this.UnusableStrictModeQueryParamNames =
+            match this.validateStrictModeAllowedQueryParams with
+            | Some names when this.validationConfig.ValidateQueryParams ->
+                names |> Set.toList |> List.filter (not << QueryParam.isValidName)
+            | _ -> []
 
         member this.HasModifyingOperations =
             this.post.IsSome || this.patch.IsSome || this.delete.IsSome
@@ -2102,6 +2109,9 @@ type CustomOperation<'originalCtx, 'ctx, 'entity> = internal {
 
     /// If called, will enable query parameter validation for this custom operation by treating the specified query
     /// parameters as the only allowed query parameters (in addition to standard JSON:API query parameters).
+    ///
+    /// Felicity throws at startup if any of the names are always rejected by the standard query parameter name
+    /// validation (e.g. names consisting only of a-z), unless SkipStandardQueryParamNameValidation is also used.
     member this.ValidateStrictModeQueryParams([<ParamArray>] allowedQueryParamNames: string[]) = {
         this with
             validateStrictModeAllowedQueryParams = Some(Set.ofArray allowedQueryParamNames)

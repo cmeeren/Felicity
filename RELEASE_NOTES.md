@@ -1,6 +1,14 @@
 Release notes
 ==============
 
+### 0.27.0 (2026-12-18)
+
+* **Breaking:** Felicity now throws at startup if a custom link's `ValidateStrictModeQueryParams` contains a query
+  parameter name that Felicity always rejects with 400 Bad Request, such as one consisting only of the characters a-z
+  (which JSON:API reserves). Rename the query parameter, for example by adding an uppercase letter, or call
+  `SkipStandardQueryParamNameValidation` if the operation must accept it. Previously, every request using such a
+  query parameter was rejected.
+
 ### 0.26.0 (2026-11-20)
 
 * **Breaking:** `SkipRelationshipIf` now also applies to the relationship’s own links. When the predicate returns `true`,
